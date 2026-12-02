@@ -21,6 +21,18 @@ test('a file moves from one peer to another', async (t) => {
   t.alike(read(path.join(dir, 'copy')), read(file), 'byte for byte')
 })
 
+test('traffic counts the bytes sent and the bytes received', async (t) => {
+  const { net, dir, seeder, leecher, file } = await twoPeers(t, 70000)
+
+  const { link } = await seeder.serve(file)
+  const download = leecher.download(link, path.join(dir, 'copy'))
+  await settleUntil(net, () => download.complete)
+  await download
+
+  t.alike(seeder.traffic, { up: 70000, down: 0 })
+  t.alike(leecher.traffic, { up: 0, down: 70000 })
+})
+
 test('the receiver only needs the link', async (t) => {
   const { net, dir, seeder, leecher, file } = await twoPeers(t, 40000)
 
