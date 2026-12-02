@@ -57,7 +57,7 @@ swarm gave (or null). It is the same object for the whole connection, and a yes 
 |---|---|---|
 | `serve(path, { secret, name })` | `{ root, size, link }` | Hashes the file in place and announces it. Public unless `secret` (64 hex) is given. `path` may be `fd:N`. |
 | `serveCollection(dir, { secret, name, files })` | `{ root, size, files, link }` | Serves every file under `dir` plus an in-memory manifest; one announce. `files: [{ path, from }]` replaces the directory walk. Symbolic links are skipped. |
-| `download(link, outPath, { announce, destination, temporary })` | `Download` | Starts at once. `link` is a link or its fields (`{ root, size, secret }`; only `root` is required, a missing `size` is taken from the first peer). `announce: false` joins no topic (used for files of a folder). `destination` is an async factory replacing the file at `outPath`. The same root twice returns the same `Download`. |
+| `download(link, outPath, { announce, destination, temporary, groups })` | `Download` | Starts at once. `link` is a link or its fields (`{ root, size, secret }`; only `root` is required, a missing `size` is taken from the first peer). `announce: false` joins no topic (used for files of a folder). `destination` is an async factory replacing the file at `outPath`. The same root twice returns the same `Download`. `groups`: ranges `[start, end)` of group indices; only those are fetched and the download resolves when they are held, then keeps serving them until `stop()`, and the file is never completed or moved. `groups: []` fetches nothing: it reopens what the part file holds as a seeder after a restart (give the link's `size`, or a peer must say it). |
 | `downloadCollection(link, dir, { onfile, onprogress })` | `{ files, bytes }` | List first, then each file in order. |
 | `readList(link)` | thenable `{ files, size }` | A folder's list, without fetching files or announcing. `stop()` gives up (resolves `undefined`), and so does `destroy()` of the node. |
 | `downloadFile(link, file, outPath)` | `Download` | One entry of `readList`, through the folder's peers. |
@@ -77,6 +77,8 @@ Thenable: resolves when complete or stopped, rejects if the destination cannot b
 | `ready()` | Resolves once the destination is open and `total` is known. |
 | `stop()` | Stops; verified groups and the resume record stay on disk. |
 | `have`, `total`, `complete` | Groups held, groups in all, whether done. |
+| `fetchGroups(ranges)` | Also fetch those groups; the promise resolves when every group asked for so far is held. For a download made with `groups`. |
+| `holders(index)` | How many connected peers hold the group, as they last said: the rarest are the ones worth keeping. 0 until the peers have answered. |
 | `received`, `rejected`, `timedOut`, `rejectedByPeers` | Counters for this session. |
 | `inflight`, `peersUsed` | Requests outstanding; the set of peer ids that delivered a group. |
 

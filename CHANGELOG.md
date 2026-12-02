@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Upload limit.** `new Swarmwire({ uploadLimit })` bytes per second for all peers together, in the
+  order they asked; `setUploadLimit(rate)` changes it while running.
+- **Downloads of chosen groups that keep seeding.** `download(link, path, { groups })` fetches only
+  those ranges of groups, resolves when they are held and serves them until `stop()`;
+  `groups: []` reopens a part file as a seeder after a restart; `fetchGroups(ranges)` adds more;
+  `holders(index)` says how many peers hold a group.
 - **No protomux clash with hypergraph.** protomux's hand-written types ship as a module of
   swarmwire's own (`dist/types/vendor/protomux.d.cts`), not a global `declare module 'protomux'`,
   which clashed with hypergraph's (`Duplicate identifier 'Protomux'`) in a strict build loading both.
