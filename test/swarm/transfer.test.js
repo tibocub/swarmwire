@@ -263,6 +263,37 @@ test('a stopped download says nothing more', async (t) => {
   t.is(after, 0)
 })
 
+test('uploadLimit slows what a seeder sends, and setUploadLimit lifts it', async (t) => {
+  const net = new TestNetwork()
+  const dir = tmpdir(t)
+  const file = writeSample(dir, 'original', 160000)
+  const seeder = new Swarmwire({ swarm: net.peer('seeder'), window: 2, uploadLimit: 100000 }) // 100 KB/s
+  const leecher = node(t, net, 'leecher')
+  t.teardown(() => seeder.destroy())
+
+  const { link } = await seeder.serve(file)
+  const started = Date.now()
+  const download = leecher.download(link, path.join(dir, 'copy'))
+  while (!download.complete) {
+    await net.settle()
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+  await download
+  t.ok(Date.now() - started >= 1100, 'about 1.6 s of data at 100 KB/s took at least 1.1 s')
+  t.alike(read(path.join(dir, 'copy')), read(file))
+
+  seeder.setUploadLimit(0)
+  const again = leecher2(t, net)
+  const second = again.download(link, path.join(dir, 'copy2'))
+  const quick = Date.now()
+  await settleUntil(net, () => second.complete)
+  t.ok(Date.now() - quick < 1000, 'without the limit it is fast again')
+})
+
+function leecher2 (t, net) {
+  return node(t, net, 'leecher2')
+}
+
 function node (t, net, name) {
   const peer = net.peer(name)
 

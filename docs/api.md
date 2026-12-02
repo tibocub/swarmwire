@@ -45,6 +45,7 @@ Every option and method of `swarmwire-lib`. What is guaranteed to stay is in
 | `allowed` | `null` | `(rootHex, peer) → boolean`, may be async. Asked before a download in progress is served to a peer; a throw is a refusal. Without it, any peer may fetch from it. |
 | `maxOpen` | `64` | Files opened through `resolve` kept open at once (least recently used closed first). Each also closes after 5 s without a read. |
 | `temporary` | `false` | Download to `<path>.part` and rename into place once verified. |
+| `uploadLimit` | `0` | Bytes per second sent to all peers together; sends take turns in the order peers asked. `0` or `Infinity`: no limit. `setUploadLimit(rate)` changes it while running. A peer waiting its turn slows as a slow peer does (its window shrinks, after `requestTimeout` it asks others). |
 
 `peer` is `{ id, publicKey }`: `id` is the remote public key in hex, `publicKey` the key the
 swarm gave (or null). It is the same object for the whole connection, and a yes from
