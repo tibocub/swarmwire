@@ -47,6 +47,8 @@ Every option and method of `swarmwire-lib`. What is guaranteed to stay is in
 | `temporary` | `false` | Download to `<path>.part` and rename into place once verified. |
 | `uploadLimit` | `0` | Bytes per second sent to all peers together; sends take turns in the order peers asked. `0` or `Infinity`: no limit. `setUploadLimit(rate)` changes it while running. A peer waiting its turn slows as a slow peer does (its window shrinks, after `requestTimeout` it asks others). |
 
+`node.traffic` is `{ up, down }`: content bytes sent to peers and received from them (verified) since the node started. A meter takes the difference between two readings.
+
 `peer` is `{ id, publicKey }`: `id` is the remote public key in hex, `publicKey` the key the
 swarm gave (or null). It is the same object for the whole connection, and a yes from
 `resolve` or `allowed` lasts as long as that connection.
