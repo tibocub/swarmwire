@@ -190,19 +190,25 @@ async function until (net, done) {
 }
 
 /**
- * Run a download to completion, moving the clock only when a round delivered nothing new.
- * Advancing it every round would time out honest peers whose answer is still in flight,
- * which would be a fact about the test rather than about the code.
+ * Run a download to completion, moving the clock only when nothing has arrived for a while.
+ * Advancing it every round would time out honest peers whose answer is still in flight, which would be a
+ * fact about the test rather than about the code, and an answer waits on a real file read: a quiet round is
+ * given a few milliseconds of real time before the clock moves, since a slow disk can outlast any number of rounds.
  */
-async function run (net, clock, download, { rounds = 2000 } = {}) {
+async function run (net, clock, download) {
   let last = -1
+  let quiet = 0
 
-  for (let i = 0; i < rounds; i++) {
+  for (const end = Date.now() + 20000; Date.now() < end;) {
     if (download.complete) return
 
     await net.settle()
 
-    if (download.have === last) clock.advance(TIMEOUT + 1)
+    if (download.have !== last) quiet = 0
+    else if (++quiet >= 5) {
+      clock.advance(TIMEOUT + 1)
+      quiet = 0
+    } else await new Promise((resolve) => setTimeout(resolve, 5))
     last = download.have
   }
 

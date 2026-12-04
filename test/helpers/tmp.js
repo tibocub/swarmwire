@@ -12,7 +12,9 @@ export function tmpdir (t) {
   const dir = path.join(os.tmpdir(), `swarmwire-test-${process.pid}-${counter++}`)
   fs.mkdirSync(dir, { recursive: true })
   // Runs last: anything still holding a file in here gets to close first.
-  t.teardown(() => fs.rmSync(dir, { recursive: true, force: true }), { order: 100 })
+  // Async, with retries: on Windows a file a download still has open keeps the directory from going, and a
+  // synchronous rm would block the very closes it is waiting for.
+  t.teardown(() => fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }), { order: 100 })
   return dir
 }
 

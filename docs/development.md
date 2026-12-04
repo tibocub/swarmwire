@@ -39,8 +39,13 @@ Mobile builds run on Bare, and the same suite runs on both.
 - **Nothing that imports `module`.** `blake3-bao`'s ESM entry points call `createRequire`,
   which Bare lacks; `lib/blake3.cjs` reaches the CommonJS files underneath and everything else
   imports from `lib/blake3.js`. Check new dependencies for this.
-- **No native modules of our own.** Those the Holepunch stack ships (sodium-native,
-  udx-native) are fine.
+- **Native code is optional.** The one addon of our own (`native/`, Rust) only speeds up hashing:
+  `lib/native.cjs` is null where it isn't built or can't load, and every caller then runs the
+  JavaScript, with the same bytes out. It is found through `Bare` or `process`, whichever the runtime has.
+- **Group checks stay stateless.** `groupHash(data, index)` and `verifyGroup` take one group, its
+  index and a proof, and need nothing from the groups before it: any group can be checked in any order.
+  A reader that starts in the middle of a file (streaming a video from a seek point) depends on that:
+  keep hashing per group and the proof the way it is, and don't add a sequential state to the check.
 
 ## Tests
 

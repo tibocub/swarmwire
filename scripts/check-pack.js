@@ -6,7 +6,7 @@
 
 import { execSync } from 'child_process'
 
-const ALLOWED = [/^index\.js$/, /^lib\//, /^dist\/types\/(index\.d\.ts$|lib\/|vendor\/)/, /^docs\/(format|contract)\.md$/, /^package\.json$/, /^README\.md$/, /^LICENSE$/]
+const ALLOWED = [/^index\.js$/, /^lib\//, /^native\/prebuilds\/[a-z0-9]+-[a-z0-9]+\/swarmwire-native\.node$/, /^dist\/types\/(index\.d\.ts$|lib\/|vendor\/)/, /^docs\/(format|contract)\.md$/, /^package\.json$/, /^README\.md$/, /^LICENSE$/]
 
 /** @type {[{files: {path: string}[]}]} */
 // @ts-expect-error JSON.parse reads the Buffer as its text

@@ -19,7 +19,10 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm install # no lockfile: a library installs what its users will get
+      - run: npm run build:native # the suite runs on the native hasher; SWARMWIRE_NO_NATIVE=1 npm test is the JavaScript one
       - run: npm test
+      - run: npm test
+        env: { SWARMWIRE_NO_NATIVE: '1' }
       - run: npm run check:pack
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22
 
