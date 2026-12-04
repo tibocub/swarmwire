@@ -26,21 +26,24 @@ export function attachLiar (peer, { size, groupLog = DEFAULT_GROUP_LOG }) {
         channel.send.have({ root, size, groupLog, bitfield: everything(size, groupLog) })
       },
 
-      onrequest: ({ root, index }) => {
-        state.requests++
-
-        const count = groupCount(size, groupLog)
-        if (index >= count) return
-
-        const { length } = groupRange(index, size, groupLog)
-        channel.send.data({
-          root,
-          index,
-          proof: plausibleProof(index, count),
-          data: b4a.alloc(length, 0x41) // the right shape, none of the right bytes
-        })
-      }
+      onrequest: ({ root, index }) => lie(root, index),
+      onrequestRange: ({ root, index, count }) => { for (let k = 0; k < count; k++) lie(root, index + k) }
     })
+
+    function lie (root, index) {
+      state.requests++
+
+      const count = groupCount(size, groupLog)
+      if (index >= count) return
+
+      const { length } = groupRange(index, size, groupLog)
+      channel.send.data({
+        root,
+        index,
+        proof: plausibleProof(index, count),
+        data: b4a.alloc(length, 0x41) // the right shape, none of the right bytes
+      })
+    }
 
     if (channel === null) return
     channel.send.handshake({ version: VERSION, groupLog })
@@ -66,7 +69,8 @@ export function attachSilent (peer, { size, groupLog = DEFAULT_GROUP_LOG }) {
       onwant: ({ root }) => {
         channel.send.have({ root, size, groupLog, bitfield: everything(size, groupLog) })
       },
-      onrequest: () => { state.requests++ } // ...and nothing else, ever
+      onrequest: () => { state.requests++ }, // ...and nothing else, ever
+      onrequestRange: ({ count }) => { state.requests += count }
     })
 
     if (channel === null) return
