@@ -1,0 +1,1 @@
+# an .npmignore here makes npm skip native/.gitignore, which hides the *.node prebuilds the package must carry
