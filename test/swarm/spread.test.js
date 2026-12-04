@@ -131,6 +131,12 @@ function record (sw) {
     seen.push({ from: id, index: message.index })
     return original(id, message)
   }
+
+  const ranged = sw._onRequestRange.bind(sw)
+  sw._onRequestRange = (id, message) => {
+    for (let k = 0; k < message.count; k++) seen.push({ from: id, index: message.index + k })
+    return ranged(id, message)
+  }
   return seen
 }
 
