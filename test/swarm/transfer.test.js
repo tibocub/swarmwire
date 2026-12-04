@@ -153,7 +153,7 @@ test('a lying peer cannot corrupt the download, and the honest one finishes it',
   const liar = attachLiar(liarPeer, { size: 300000 })
 
   const download = leecher.download(link, path.join(dir, 'copy'))
-  await settleUntil(net, () => download.complete, { rounds: 400 })
+  await settleUntil(net, () => download.complete, { rounds: 400, info: () => stateOf(download) })
   await download
 
   t.alike(read(path.join(dir, 'copy')), read(file), 'the file is correct')
@@ -175,7 +175,7 @@ test('a liar is dropped rather than retried forever', async (t) => {
   const liar = attachLiar(liarPeer, { size: 300000 })
 
   const download = leecher.download(link, path.join(dir, 'copy'))
-  await settleUntil(net, () => download.complete, { rounds: 400 })
+  await settleUntil(net, () => download.complete, { rounds: 400, info: () => stateOf(download) })
   await download
 
   // 19 groups: a liar that kept being asked would rack up far more than a window's worth.
@@ -329,13 +329,18 @@ async function twoPeers (t, size) {
  * Run the network until `done()`. A round is an attempt, not a unit of time: real file reads
  * resolve on their own schedule, so most rounds do nothing and the budget is generous.
  */
-async function settleUntil (net, done, { rounds = 2000 } = {}) {
+async function settleUntil (net, done, { rounds = 2000, info = () => null } = {}) {
   for (let i = 0; i < rounds; i++) {
     if (done()) return
     await net.settle()
   }
-  if (!done()) throw new Error('transfer did not finish')
+  if (!done()) throw new Error('transfer did not finish: ' + JSON.stringify(info()))
 }
+
+/** What a stalled download was doing, for the message of a test that gave up on it. */
+const stateOf = (/** @type {import('../../lib/swarmwire.js').Download} */ d) => ({
+  have: d.have, total: d.total, inflight: d.inflight, rejected: d.rejected, timedOut: d.timedOut, peersUsed: [...d.peersUsed]
+})
 
 /** Deliver one batch at a time, so the test can act in the middle of a transfer. */
 async function stepUntil (net, done, { steps = 2000 } = {}) {
