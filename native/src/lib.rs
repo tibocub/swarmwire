@@ -184,3 +184,13 @@ impl Task for HashTask {
 pub fn hash_groups(path: String, group_log: Option<u32>) -> AsyncTask<HashTask> {
     AsyncTask::new(HashTask { path, group_log: group_log.unwrap_or(4) })
 }
+
+/// One group's chaining value, synchronously: what `bao.chunkGroupCV` gives, for verifying and serving a group. It
+/// holds no state between calls, so any group can be checked in any order (a reader that starts mid-file needs that).
+#[napi]
+pub fn hash_group(data: Uint8Array, index: f64, group_log: u32, only: bool) -> Buffer {
+    if only || data.is_empty() { // an empty group is only ever the lone, empty content: BLAKE3 has no non-root hash of nothing
+        return blake3::hash(&data).as_bytes().to_vec().into(); // a lone group is the root
+    }
+    group_cv(&data, index as u64 * (1024u64 << group_log)).to_vec().into()
+}
