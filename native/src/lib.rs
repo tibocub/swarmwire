@@ -194,3 +194,33 @@ pub fn hash_group(data: Uint8Array, index: f64, group_log: u32, only: bool) -> B
     }
     group_cv(&data, index as u64 * (1024u64 << group_log)).to_vec().into()
 }
+
+/// Whether `data` is group `index` of the content with this `root`, given the proof: 32 bytes per sibling, nearest
+/// first, and for each of them whether the group's side is the left one. The whole check in one call, since the
+/// hashing up the proof (14 parents for a 256 MiB file) cost more in JavaScript than hashing the group.
+#[napi]
+pub fn verify_group(data: Uint8Array, index: f64, group_log: u32, only: bool, proof: Uint8Array, goes_left: Uint8Array, root: Uint8Array) -> bool {
+    use blake3::hazmat::{merge_subtrees_non_root, merge_subtrees_root, Mode};
+    let steps = goes_left.len();
+    if root.len() != 32 || proof.len() != steps * 32 {
+        return false;
+    }
+    let root: [u8; 32] = root[..32].try_into().unwrap();
+    if only || data.is_empty() {
+        return steps == 0 && blake3::hash(&data) == root;
+    }
+    if steps == 0 {
+        return false;
+    }
+    let mut cv = group_cv(&data, index as u64 * (1024u64 << group_log));
+    for i in 0..steps {
+        let sibling: [u8; 32] = proof[i * 32..i * 32 + 32].try_into().unwrap();
+        let (left, right) = if goes_left[i] == 1 { (cv, sibling) } else { (sibling, cv) };
+        if i + 1 == steps {
+            return merge_subtrees_root(&left, &right, Mode::Hash) == root;
+        }
+        cv = merge_subtrees_non_root(&left, &right, Mode::Hash);
+    }
+    false
+}
+

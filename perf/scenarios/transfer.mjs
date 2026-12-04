@@ -3,6 +3,8 @@
 //   wire.one-to-one   one seeder, one fresh leecher, a file of `size` MiB (MiB/s)
 //   wire.hash         serving that file: hashing it where it lies (MiB/s)
 //   wire.small-files  a folder of `size` files of 2-6 KB, downloaded as one collection (ms)
+//   wire.split        one seeder in its own process, one leecher, a file of `size` MiB (MiB/s): what a
+//                     real link between two machines does, with no shared thread
 //   wire.seeders      `size` seeders holding one 8 MiB file, one leecher (MiB/s); each seeder in
 //                     its own process (perf/scenarios/_seeder.mjs), as on its own machine
 
@@ -86,6 +88,20 @@ try {
       const times = []
       for (let r = 0; r < 3; r++) times.push(await fetchOnce(testnet, link, path.join(dir, 'copy-folder'), true))
       record('wire.small-files', n, 'ms', times)
+    } finally {
+      await ts.close()
+    }
+  }
+
+  for (const mib of sizes([64])) {
+    const ts = context()
+    try {
+      const big = writeSample(dir, `split-${mib}`, mib * MiB)
+      const seeder = child(ts, SEEDER, [JSON.stringify(testnet.bootstrap), big], path.join(dir, 'seeder-split'))
+      const link = await seeder.line('link ')
+      const rates = []
+      for (let r = 0; r < 3; r++) rates.push(mib / ((await fetchOnce(testnet, link, path.join(dir, 'copy'))) / 1000))
+      record('wire.split', mib, 'MiB/s', rates, { better: 'higher' })
     } finally {
       await ts.close()
     }

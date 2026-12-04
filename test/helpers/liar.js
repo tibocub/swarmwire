@@ -26,21 +26,24 @@ export function attachLiar (peer, { size, groupLog = DEFAULT_GROUP_LOG }) {
         channel.send.have({ root, size, groupLog, bitfield: everything(size, groupLog) })
       },
 
-      onrequest: ({ root, index }) => {
-        state.requests++
-
-        const count = groupCount(size, groupLog)
-        if (index >= count) return
-
-        const { length } = groupRange(index, size, groupLog)
-        channel.send.data({
-          root,
-          index,
-          proof: plausibleProof(index, count),
-          data: b4a.alloc(length, 0x41) // the right shape, none of the right bytes
-        })
-      }
+      onrequest: ({ root, index }) => lie(root, index),
+      onrequestRange: ({ root, index, count }) => { for (let k = 0; k < count; k++) lie(root, index + k) }
     })
+
+    function lie (root, index) {
+      state.requests++
+
+      const count = groupCount(size, groupLog)
+      if (index >= count) return
+
+      const { length } = groupRange(index, size, groupLog)
+      channel.send.data({
+        root,
+        index,
+        proof: plausibleProof(index, count),
+        data: b4a.alloc(length, 0x41) // the right shape, none of the right bytes
+      })
+    }
 
     if (channel === null) return
     channel.send.handshake({ version: VERSION, groupLog })
@@ -56,21 +59,22 @@ export function attachLiar (peer, { size, groupLog = DEFAULT_GROUP_LOG }) {
  * what request timeouts exist for.
  *
  * @param {object} peer - a TestNetwork peer
- * @param {{size: number, groupLog?: number}} opts - what to claim
+ * @param {{size: number, groupLog?: number, version?: number}} opts - what to claim; `version`: the protocol version it says it speaks
  */
-export function attachSilent (peer, { size, groupLog = DEFAULT_GROUP_LOG }) {
-  const state = { requests: 0 }
+export function attachSilent (peer, { size, groupLog = DEFAULT_GROUP_LOG, version = VERSION }) {
+  const state = { requests: 0, ranged: 0, longest: 0 }
 
   peer.on('connection', (stream) => {
     const channel = openChannel(stream, {
       onwant: ({ root }) => {
         channel.send.have({ root, size, groupLog, bitfield: everything(size, groupLog) })
       },
-      onrequest: () => { state.requests++ } // ...and nothing else, ever
+      onrequest: () => { state.requests++ }, // ...and nothing else, ever
+      onrequestRange: ({ count }) => { state.requests += count; state.ranged++; state.longest = Math.max(state.longest, count) }
     })
 
     if (channel === null) return
-    channel.send.handshake({ version: VERSION, groupLog })
+    channel.send.handshake({ version, groupLog })
   })
 
   return state

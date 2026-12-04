@@ -167,7 +167,9 @@ announce.
 size, wire messages, scheduling, how outboard trees are cached, the sidecar
 format for partial downloads.
 
-The handshake carries a version and the group size (`groupLog`); it carries no capability set.
+The handshake carries a version and the group size (`groupLog`); it carries no capability set. Version 1 added
+`requestRange { root, index, count }`, answered by one `data` or `reject` per group exactly as `count` single requests
+would be; a peer that says 0 is never sent it.
 Unknown message types are ignored rather than treated as errors, so new message types never
 break old peers.
 
