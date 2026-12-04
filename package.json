@@ -32,6 +32,7 @@
   "files": [
     "index.js",
     "lib/",
+    "native/prebuilds/",
     "dist/types/index.d.ts",
     "dist/types/lib/",
     "dist/types/vendor/",
@@ -77,6 +78,7 @@
     "test:all": "npm test && npm run test:net && npm run test:bare && npm run test:bare:net",
     "test:bare": "bare node_modules/brittle/bin/bare.js test/unit/*.test.js test/fs/*.test.js test/swarm/*.test.js",
     "test:bare:net": "bare node_modules/brittle/bin/bare.js test/net/*.test.js",
+    "build:native": "node scripts/build-native.js",
     "bench": "node bench/swarm.js",
     "bench:net": "node bench/throughput.js",
     "bench:sim": "node bench/swarm-sim.js",

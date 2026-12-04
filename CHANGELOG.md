@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Native hashing.** When `native/` is built (`npm run build:native`, Rust), `ContentSource.open` and
+  `hashFile` hash with it: SIMD, all cores, reads overlapped with hashing — about 30x the JavaScript
+  hashing on a 1 GiB file, same groups and root. Where it isn't built or can't load (Bare today),
+  the JavaScript path runs as before; `SWARMWIRE_NO_NATIVE=1` forces it. `GroupTree` remembers its
+  root once every group is known, and `fromGroupHashes` accepts a known one.
 - **Upload limit.** `new Swarmwire({ uploadLimit })` bytes per second for all peers together, in the
   order they asked; `setUploadLimit(rate)` changes it while running.
 - **Downloads of chosen groups that keep seeding.** `download(link, path, { groups })` fetches only

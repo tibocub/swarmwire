@@ -1,0 +1,87 @@
+name: native
+
+# Builds the native hasher (native/, Rust) for every platform into native/prebuilds/<platform>-<arch>/.
+# The merged `native-prebuilds` artifact is what goes into native/prebuilds/ before `npm publish`
+# (docs/releasing.md). Node-API addons are ABI-stable: one build per platform serves every Node and Electron.
+
+on:
+  push:
+    branches: [main]
+    paths: ['native/**', 'scripts/build-native.js', '.github/workflows/native.yml']
+  pull_request:
+    paths: ['native/**', 'scripts/build-native.js', '.github/workflows/native.yml']
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu }
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu }
+          - { os: macos-latest, target: aarch64-apple-darwin }
+          - { os: macos-latest, target: x86_64-apple-darwin }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+          - { os: windows-latest, target: aarch64-pc-windows-msvc }
+          - { os: ubuntu-latest, target: aarch64-linux-android, ndk: true }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: rustup target add ${{ matrix.target }}
+      - name: Android toolchain
+        if: matrix.ndk
+        run: |
+          bin="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          echo "CC_aarch64_linux_android=$bin/aarch64-linux-android24-clang" >> "$GITHUB_ENV"
+          echo "AR_aarch64_linux_android=$bin/llvm-ar" >> "$GITHUB_ENV"
+          echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$bin/aarch64-linux-android24-clang" >> "$GITHUB_ENV"
+      - run: node scripts/build-native.js ${{ matrix.target }}
+      # Only what can run here: a Windows ARM64 or Android build can't be loaded on an x64 runner.
+      - name: Load and check against the JavaScript hashing
+        if: matrix.target != 'aarch64-pc-windows-msvc' && matrix.target != 'aarch64-linux-android' && matrix.target != 'x86_64-apple-darwin'
+        run: |
+          npm install
+          node native/check.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prebuild-${{ matrix.target }}
+          path: native/prebuilds/
+
+  # FreeBSD has no hosted runner: built inside a VM.
+  freebsd:
+    runs-on: ubuntu-latest
+    continue-on-error: true # not yet seen to work: don't hold the rest back
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cross-platform-actions/action@v0.26.0
+        with:
+          operating_system: freebsd
+          version: '14.2'
+          run: |
+            sudo pkg install -y node22 npm-node22 rust
+            node scripts/build-native.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prebuild-freebsd-x64
+          path: native/prebuilds/
+
+  merge:
+    needs: [build, freebsd]
+    if: always() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: prebuild-*
+          path: native/prebuilds
+          merge-multiple: true
+      - run: find native/prebuilds -type f
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-prebuilds
+          path: native/prebuilds/
