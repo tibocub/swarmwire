@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Ranged requests.** A downloader asks for up to `range` (16) consecutive groups in one message and the
+  sender reads them with one read; each group still comes back as its own `data` with its own proof, so
+  nothing about checking a group changed (any group, any order). The handshake version is 1; a version 0
+  peer is asked one group at a time. A receiver also writes neighbouring groups in one write and
+  appends their part-file records together, checks a group (leaf, proof and root) in one native call, and
+  refills the window a run at a time instead of scanning at every answer. Loopback, two processes: the
+  64 MiB `wire.split` scenario went from about 25 to about 30 MiB/s, the 32 MiB one-process from 17 to 22.
+  `perf/scenarios/stages.mjs` times each stage of a group alone.
+- **A finished download adopted by a node being destroyed** left its file open; it is closed now.
+
 - **Native hashing.** When `native/` is built (`npm run build:native`, Rust), `ContentSource.open` and
   `hashFile` hash with it: SIMD, all cores, reads overlapped with hashing — about 30x the JavaScript
   hashing on a 1 GiB file, same groups and root. Where it isn't built or can't load (Bare today),

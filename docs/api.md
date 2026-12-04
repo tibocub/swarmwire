@@ -12,7 +12,7 @@ Every option and method of `swarmwire-lib`. What is guaranteed to stay is in
      │  handshake { version, groupLog }             │
      │  want { root, size }                       ─▶│
      │ ◀─ have { size, groupLog, bitfield }         │  or `unavailable`
-     │  request { root, index }  × window         ─▶│
+     │  request { root, index }  × window         ─▶│  or `requestRange { root, index, count }`
      │ ◀─ data { index, proof, data }               │  or `reject`
      │  verify against root, then write             │
      │ ◀─ holds { index }                           │  as the peer gains groups
@@ -23,7 +23,10 @@ Every option and method of `swarmwire-lib`. What is guaranteed to stay is in
   verifies; a peer that sends one bad group is never asked again.
 - Groups are chosen **rarest first** among connected peers, ties broken at random, scanning
   from a random place in the file. A download does not proceed in file order.
-- Each peer gets a **window** of requests in flight: it starts at 32, grows by one when an answer
+- Runs of groups are asked for together (`requestRange`, up to `range`, 16 by default): the sender reads them
+  with one read, and each still comes back as its own `data` with its own proof, so every group verifies alone and
+  in any order. A peer whose handshake says version 0 is asked one group at a time.
+- Each peer gets a **window** (counted in groups) of requests in flight: it starts at 32, grows by one when an answer
   arrives while the window was full, halves on a refusal or timeout, and stays between 4 and 512.
 - A request unanswered after `requestTimeout` goes back to the pool; after three such timeouts
   the peer is no longer asked until it answers again.
@@ -39,6 +42,7 @@ Every option and method of `swarmwire-lib`. What is guaranteed to stay is in
 | `swarm` | required | A Hyperswarm, or any object with `join(topic, opts)` and a `connection` event. The application creates and destroys it. |
 | `groupLog` | `4` | log2 of the 1 KiB chunks per group (4 = 16 KiB). Peers with another value are ignored. |
 | `requestTimeout` | `15000` | ms before an unanswered request is given to another peer. |
+| `range` | `16` | Most consecutive groups asked for in one request, to a peer that understands ranges (256 KiB at 16); `1` asks for one at a time. At most 64. |
 | `window` | `32` | Requests in flight per peer to start with. Tests that act mid-transfer use `2`. |
 | `timers` | system clock | `{ setTimer(ms, fn) → cancel }`. Tests inject a manual clock. |
 | `resolve` | `null` | `(rootHex, peer) → path \| null`, may be async. Serves on demand: called when a peer wants a root nothing is serving. See [contract.md §3.6](contract.md#36-serving-on-demand). |
