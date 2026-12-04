@@ -105,7 +105,47 @@ test('progress is reported file by file', async (t) => {
     onfile: (file) => seen.push(file.path)
   }))
 
-  t.alike(seen, ['a.txt', 'b.txt', 'c.txt'])
+  t.alike(seen.sort(), ['a.txt', 'b.txt', 'c.txt'], 'each reported when it completes')
+})
+
+test('files are fetched concurrently, at most `concurrency` at once, with the same result at any setting', async (t) => {
+  const names = {}
+  for (let i = 0; i < 30; i++) names[`f${String(i).padStart(2, '0')}.bin`] = 100 + i * 37
+  for (const concurrency of [1, 3, 8]) {
+    const { net, dir, sender, receiver } = setup(t)
+    const source = folder(dir, 'original', names)
+    const { link } = await sender.serveCollection(source)
+
+    let most = 0
+    const watch = setInterval(() => { most = Math.max(most, receiver.downloads.size) }, 1)
+    const seen = []
+    const out = path.join(dir, 'received')
+    const result = await drive(net, () => receiver.downloadCollection(link, out, { concurrency, onprogress: (p) => seen.push(p.bytes) })).finally(() => clearInterval(watch))
+
+    t.is(result.files, 30, `concurrency ${concurrency}`)
+    for (const name of Object.keys(names)) if (!read(path.join(out, name)).equals(read(path.join(source, name)))) t.fail(name)
+    t.ok(most <= concurrency, `${most} at once at most`)
+    t.ok(seen.every((bytes, i) => i === 0 || bytes >= seen[i - 1]), 'progress never goes backwards')
+    t.is(seen.at(-1), result.bytes)
+  }
+})
+
+test('a file that cannot be written stops the folder: the others are not left downloading', async (t) => {
+  const { net, dir, sender, receiver } = setup(t)
+  const source = folder(dir, 'original', { 'a.bin': 20000, 'b.bin': 20000, 'c.bin': 20000, 'd.bin': 20000 })
+  const { link } = await sender.serveCollection(source)
+
+  const out = path.join(dir, 'received')
+  fs.mkdirSync(path.join(out, 'b.bin'), { recursive: true }) // a folder where a file must go
+
+  // not through drive(): it holds a rejection unhandled while the network runs
+  let failure = null
+  let done = false
+  receiver.downloadCollection(link, out, { concurrency: 4 }).catch((err) => { failure = err }).finally(() => { done = true })
+  for (const end = Date.now() + 20000; !done && Date.now() < end;) await net.settle()
+  t.ok(failure, 'the folder failed: ' + failure?.code)
+  await net.settle()
+  t.is(receiver.downloads.size, 0, 'no download is left running')
 })
 
 test('byte progress covers the whole folder, from nothing to everything', async (t) => {
