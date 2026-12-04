@@ -153,7 +153,7 @@ test('a lying peer cannot corrupt the download, and the honest one finishes it',
   const liar = attachLiar(liarPeer, { size: 300000 })
 
   const download = leecher.download(link, path.join(dir, 'copy'))
-  await settleUntil(net, () => download.complete, { rounds: 400, info: () => stateOf(download) })
+  await settleUntil(net, () => download.complete, { info: () => stateOf(download) })
   await download
 
   t.alike(read(path.join(dir, 'copy')), read(file), 'the file is correct')
@@ -175,7 +175,7 @@ test('a liar is dropped rather than retried forever', async (t) => {
   const liar = attachLiar(liarPeer, { size: 300000 })
 
   const download = leecher.download(link, path.join(dir, 'copy'))
-  await settleUntil(net, () => download.complete, { rounds: 400, info: () => stateOf(download) })
+  await settleUntil(net, () => download.complete, { info: () => stateOf(download) })
   await download
 
   // 19 groups: a liar that kept being asked would rack up far more than a window's worth.
@@ -230,7 +230,7 @@ test('a download resumes from what is already on disk', async (t) => {
   t.ok(second.have >= got, `picked up ${second.have} groups, having stopped with ${got}`)
   t.ok(second.have < second.total, 'and it is genuinely a resume, not a finished download')
 
-  await settleUntil(net, () => second.complete, { rounds: 400 })
+  await settleUntil(net, () => second.complete)
   await second
 
   t.alike(read(out), read(file))
@@ -326,15 +326,15 @@ async function twoPeers (t, size) {
 }
 
 /**
- * Run the network until `done()`. A round is an attempt, not a unit of time: real file reads
- * resolve on their own schedule, so most rounds do nothing and the budget is generous.
+ * Run the network until `done()`, by time and not by rounds: a round is one event-loop turn, and the real file
+ * reads a transfer waits on can outlast thousands of them (a slow runner gave up at 400 with reads pending).
  */
-async function settleUntil (net, done, { rounds = 2000, info = () => null } = {}) {
-  for (let i = 0; i < rounds; i++) {
+async function settleUntil (net, done, { ms = 20000, info = () => null } = {}) {
+  for (const end = Date.now() + ms; Date.now() < end;) {
     if (done()) return
     await net.settle()
   }
-  if (!done()) throw new Error('transfer did not finish: ' + JSON.stringify(info()))
+  throw new Error('transfer did not finish: ' + JSON.stringify(info()))
 }
 
 /** What a stalled download was doing, for the message of a test that gave up on it. */
