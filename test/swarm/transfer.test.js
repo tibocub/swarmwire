@@ -4,9 +4,10 @@ import fs from 'fs'
 import path from 'path'
 
 import { Swarmwire } from '../../lib/swarmwire.js'
-import { discoveryTopic, parseLink } from '../../lib/address.js'
+import { ContentSource } from '../../lib/source.js'
+import { discoveryTopic, parseLink, formatLink } from '../../lib/address.js'
 import { TestNetwork } from '../helpers/network.js'
-import { attachLiar } from '../helpers/liar.js'
+import { attachLiar, attachSilent } from '../helpers/liar.js'
 import { tmpdir, writeSample, read, exists } from '../helpers/tmp.js'
 
 test('a file moves from one peer to another', async (t) => {
@@ -19,6 +20,61 @@ test('a file moves from one peer to another', async (t) => {
   await download
 
   t.alike(read(path.join(dir, 'copy')), read(file), 'byte for byte')
+})
+
+test('a range of groups per request gives the same bytes at any range size, the short last group included', async (t) => {
+  for (const range of [1, 3, 16, 64]) {
+    const net = new TestNetwork()
+    const dir = tmpdir(t)
+    const file = writeSample(dir, 'original', 40 * 16384 + 1234) // 41 groups, the last one short
+    const seeder = node(t, net, 'seeder')
+    const leecher = new Swarmwire({ swarm: net.peer('leecher'), range })
+    t.teardown(() => leecher.destroy())
+
+    const { link } = await seeder.serve(file)
+    const download = leecher.download(link, path.join(dir, 'copy'))
+    await settleUntil(net, () => download.complete)
+    await download
+
+    t.alike(read(path.join(dir, 'copy')), read(file), `range ${range}`)
+    t.alike(seeder.traffic, { up: 40 * 16384 + 1234, down: 0 }, `range ${range}: each group sent once`)
+  }
+})
+
+test('groups are asked for in runs, and a peer that predates ranges is asked one at a time', async (t) => {
+  for (const version of [1, 0]) {
+    const net = new TestNetwork()
+    const dir = tmpdir(t)
+    const file = writeSample(dir, 'original', 100 * 16384)
+    const source = await ContentSource.open(file)
+    t.teardown(() => source.close())
+
+    const silent = attachSilent(net.peer('silent').join(discoveryTopic(source.root, parseLink(formatLink({ root: source.root, size: source.size })).secret)), { size: source.size, version })
+    const leecher = new Swarmwire({ swarm: net.peer('leecher'), range: 8 })
+    t.teardown(() => leecher.destroy())
+    leecher.download(formatLink({ root: source.root, size: source.size }), path.join(dir, 'copy'))
+    await settleUntil(net, () => silent.requests > 0)
+
+    if (version) t.ok(silent.ranged > 0 && silent.longest > 1 && silent.longest <= 8, `asked in runs of up to 8: ${silent.ranged} runs, longest ${silent.longest}`)
+    else t.is(silent.ranged, 0, 'a version 0 peer gets plain requests only')
+  }
+})
+
+test('a range asks for nothing past the end and a refused range is refused group by group', async (t) => {
+  const { net, dir, seeder, leecher, file } = await twoPeers(t, 5 * 16384 + 10)
+  const { link, root } = await seeder.serve(file)
+  const download = leecher.download(link, path.join(dir, 'copy'))
+  await settleUntil(net, () => download.complete)
+  await download
+
+  const sent = []
+  const peer = [...seeder.peers.values()][0]
+  peer.send = new Proxy(peer.send, { get: (target, name) => (message) => { sent.push([name, message.index]); return target[name](message) } })
+  await seeder._onRequestRange(peer.id, { root: b4a.from(root, 'hex'), index: 4, count: 64 })
+  t.alike(sent.map(([name, index]) => name + index), ['data4', 'data5'], 'two groups left, two sent')
+  sent.length = 0
+  await seeder._onRequestRange(peer.id, { root: b4a.from(root, 'hex'), index: 9, count: 3 })
+  t.alike(sent.map(([name, index]) => name + index), ['reject9'], 'past the end: refused')
 })
 
 test('traffic counts the bytes sent and the bytes received', async (t) => {

@@ -46,7 +46,7 @@ try {
   const datas = []
   const proofs = []
   for (const i of idx.slice(0, SAMPLE)) { datas.push(await src.readGroup(i)); proofs.push(src.proof(i)) }
-  await per('stage.verify', SAMPLE, async () => { for (let i = 0; i < SAMPLE; i++) verifyGroup({ root: src.root, size: src.size, index: i, data: datas[i], proof: proofs[i] }) })
+  await per('stage.verify', SAMPLE * 20, async () => { for (let k = 0; k < 20; k++) for (let i = 0; i < SAMPLE; i++) verifyGroup({ root: src.root, size: src.size, index: i, data: datas[i], proof: proofs[i] }) })
 
   let n = 0
   const fresh = async () => { const d = await Destination.open(path.join(dir, 'out' + n++), { root: src.root, size: src.size }); t.teardown(() => d.close()); return d }
