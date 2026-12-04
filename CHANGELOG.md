@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Folders download their files concurrently** (`downloadCollection({ concurrency })`, 8 by default; `onfile` now
+  runs in completion order), and a new **`sync` option** says when a finished file is flushed to disk: by default
+  only from 1 MiB up (`true`: always, `false`: never). Per file the flush cost about 120 ms on a hard disk and 1 ms on
+  an SSD: 200 small files went from 7.7 s to 0.44 s (hard disk), 0.37 s (SSD). A power cut can leave an unflushed
+  file damaged; apps that trust a file by its size and time should keep `sync: true`.
+- **Two leaks fixed:** a destination whose file could not be sized (`ftruncate`) left its handle open, and a failed
+  open threw from a message handler.
+
 - **Ranged requests.** A downloader asks for up to `range` (16) consecutive groups in one message and the
   sender reads them with one read; each group still comes back as its own `data` with its own proof, so
   nothing about checking a group changed (any group, any order). The handshake version is 1; a version 0
