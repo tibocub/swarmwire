@@ -343,8 +343,8 @@ const stateOf = (/** @type {import('../../lib/swarmwire.js').Download} */ d) => 
 })
 
 /** Deliver one batch at a time, so the test can act in the middle of a transfer. */
-async function stepUntil (net, done, { steps = 2000 } = {}) {
-  for (let i = 0; i < steps; i++) {
+async function stepUntil (net, done) {
+  for (const end = Date.now() + 20000; Date.now() < end;) {
     if (done()) return
     await net.step()
   }

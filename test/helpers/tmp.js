@@ -12,7 +12,8 @@ export function tmpdir (t) {
   const dir = path.join(os.tmpdir(), `swarmwire-test-${process.pid}-${counter++}`)
   fs.mkdirSync(dir, { recursive: true })
   // Runs last: anything still holding a file in here gets to close first.
-  t.teardown(() => fs.rmSync(dir, { recursive: true, force: true }), { order: 100 })
+  // retries: on Windows a handle closed a moment ago can still make the directory "not empty"
+  t.teardown(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }), { order: 100 })
   return dir
 }
 
