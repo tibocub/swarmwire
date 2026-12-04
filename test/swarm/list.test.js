@@ -327,6 +327,12 @@ function recordRequests (node) {
     return original(id, message)
   }
 
+  const ranged = node._onRequestRange.bind(node)
+  node._onRequestRange = (id, message) => {
+    for (let k = 0; k < message.count; k++) seen.push(b4a.toString(message.root, 'hex') + ':' + (message.index + k))
+    return ranged(id, message)
+  }
+
   return seen
 }
 
