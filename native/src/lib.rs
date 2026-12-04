@@ -14,6 +14,8 @@ use std::os::windows::fs::FileExt;
 
 /// Groups read per batch: 8 MiB at the default group size.
 const BATCH_GROUPS: usize = 512;
+/// Bytes from which a whole small file is worth spreading over the cores.
+const SMALL_PARALLEL: usize = 1 << 20;
 
 #[cfg(unix)]
 fn read_at(f: &File, buf: &mut [u8], off: u64) -> std::io::Result<usize> {
@@ -53,6 +55,25 @@ fn hash_groups_sync(path: &str, group_log: u32) -> std::io::Result<(u64, Vec<u8>
     let mut out: Vec<u8> = Vec::new();
     let mut total = 0u64;
     let mut lone: Vec<u8> = Vec::new(); // the first batch's bytes, kept only while it may be the whole file
+
+    // Small files are most files: one exact-size read on this thread. A buffer ring and a reader thread cost
+    // more than the hashing, and rayon's wake-up more than a few groups.
+    let size = file.metadata()?.len();
+    if size <= (glen * BATCH_GROUPS) as u64 {
+        let mut buf = vec![0u8; size as usize];
+        let n = read_full(&file, &mut buf, 0)?;
+        let groups = buf[..n].chunks(glen).enumerate();
+        out = if n >= SMALL_PARALLEL {
+            buf[..n].par_chunks(glen).enumerate().map(|(i, g)| group_cv(g, (i * glen) as u64)).collect::<Vec<_>>().concat()
+        } else {
+            groups.map(|(i, g)| group_cv(g, (i * glen) as u64)).collect::<Vec<_>>().concat()
+        };
+        if n <= glen {
+            out = blake3::hash(&buf[..n]).as_bytes().to_vec(); // a lone group is the root
+        }
+        let cvs: Vec<[u8; 32]> = out.chunks_exact(32).map(|c| c.try_into().unwrap()).collect();
+        return Ok((n as u64, out, merge(&cvs, true)));
+    }
 
     let (full_tx, full_rx) = std::sync::mpsc::sync_channel::<std::io::Result<(Vec<u8>, usize)>>(1);
     let (free_tx, free_rx) = std::sync::mpsc::channel::<Vec<u8>>();
@@ -147,7 +168,9 @@ impl Task for HashTask {
     type JsValue = GroupHashes;
 
     fn compute(&mut self) -> Result<Self::Output> {
-        hash_groups_sync(&self.path, self.group_log)
+        // a panic in an addon aborts the whole process: it is an error here, and the caller can hash in JavaScript
+        std::panic::catch_unwind(|| hash_groups_sync(&self.path, self.group_log))
+            .map_err(|_| Error::new(Status::GenericFailure, format!("native hasher panicked on {}", self.path)))?
             .map_err(|e| Error::new(Status::GenericFailure, format!("{}: {}: {}", e.kind(), self.path, e)))
     }
 
