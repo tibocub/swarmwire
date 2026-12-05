@@ -93,3 +93,23 @@ test('a read stops when its signal aborts, and when the download stops', async (
   await download.stop()
   t.is(await waiting, undefined, 'stop ends the wait')
 })
+
+test('a read made before any peer is known waits, and does not make the download say it is stalled', async (t) => {
+  const net = new TestNetwork()
+  const dir = tmpdir(t)
+  const file = writeSample(dir, 'original', 20 * GROUP)
+  const seeder = new Swarmwire({ swarm: net.peer('seeder'), groupLog: 0 })
+  const leecher = new Swarmwire({ swarm: net.peer('leecher'), groupLog: 0 })
+  t.teardown(() => seeder.destroy())
+  t.teardown(() => leecher.destroy())
+  const { link } = await seeder.serve(file)
+  const download = leecher.download(link, path.join(dir, 'copy'))
+  download.catch(() => {})
+  let stalled = 0
+  download.on('stalled', () => stalled++)
+  await download.ready()
+  const reading = download.read(5 * GROUP, 100) // no step of the network yet: nobody has said what they hold
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  t.is(stalled, 0, 'a waiting reader is not a stall')
+  t.alike(await driven(net, reading), read(file).subarray(5 * GROUP, 5 * GROUP + 100), 'and it is answered once the peer arrives')
+})
