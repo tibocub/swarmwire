@@ -79,6 +79,7 @@
     "test:bare": "node node_modules/bare/bin/bare node_modules/brittle/bin/bare.js test/unit/*.test.js test/fs/*.test.js test/swarm/*.test.js",
     "test:bare:net": "node node_modules/bare/bin/bare node_modules/brittle/bin/bare.js test/net/*.test.js",
     "build:native": "node scripts/build-native.js",
+    "fetch:native": "node scripts/fetch-native.js",
     "bench": "node bench/swarm.js",
     "bench:net": "node bench/throughput.js",
     "bench:sim": "node bench/swarm-sim.js",
