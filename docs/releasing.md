@@ -9,8 +9,8 @@ fixes bugs. Record every change in [CHANGELOG.md](../CHANGELOG.md).
 1. `npm run test:all` passes: Node and Bare, including the real-swarm tests.
 2. `npm run check:pack` passes: the package holds only `index.js`, `lib/`, the format and
    contract documents, the README, the licence and `package.json`.
-3. The `native` workflow is green on `main`; download its `native-prebuilds` artifact into
-   `native/prebuilds/` so the package carries the native hasher for every platform (a platform
+3. The `native` workflow is green on `main`; `npm run fetch:native` downloads its `native-prebuilds` artifact into
+   `native/prebuilds/` (it replaces what is there) so the package carries the native hasher for every platform (a platform
    without one runs the JavaScript hashing, about 30x slower).
 4. `docs/contract.md` and `CHANGELOG.md` match what is being released, and `version` in
    `package.json` is the one you mean.
