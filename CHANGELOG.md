@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **`download.read(offset, length, { signal })`:** verified bytes of a range of a download in progress, fetching its groups
+  first and then the file in order from there (a seek is a read somewhere else), for playing a file while it arrives. The
+  scheduler goes into that mode while someone reads and for 15 s after: sequential from the last read, a window of 32 per
+  peer, then back to rarest first. Each group is still checked alone, so any range can be read in any order.
+
 - **`sync` can be a function**, called with `{ path, root }` instead of the flush, before a finished download is renamed
   into place (a rejection fails the download and its files are closed). For an app that checks its files itself after a
   crash and only needs to record, durably and once for many files, which ones to check.

@@ -84,6 +84,7 @@ Thenable: resolves when complete or stopped, rejects if the destination cannot b
 | `ready()` | Resolves once the destination is open and `total` is known. |
 | `stop()` | Stops; verified groups and the resume record stay on disk. |
 | `have`, `total`, `complete` | Groups held, groups in all, whether done. |
+| `read(offset, length, { signal })` | Verified bytes of that range (at most 8 MiB, fewer at the end), fetching the groups they lie in before any other, then the ones after them in file order (2 MiB ahead, at most 32 requests in flight per peer while someone reads, so a seek waits behind little); the download goes on to the whole file behind the reads, and returns to rarest first 15 s after the last. For a player: `<video>` asks for byte ranges and a seek is a read somewhere else. Rejects if the download stops or fails, or `signal` aborts (`CANCELLED`). Works after the download finished too. |
 | `fetchGroups(ranges)` | Also fetch those groups; the promise resolves when every group asked for so far is held. For a download made with `groups`. |
 | `holders(index)` | How many connected peers hold the group, as they last said: the rarest are the ones worth keeping. 0 until the peers have answered. |
 | `received`, `rejected`, `timedOut`, `rejectedByPeers` | Counters for this session. |

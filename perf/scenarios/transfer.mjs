@@ -5,6 +5,8 @@
 //   wire.small-files  a folder of `size` files of 2-6 KB, downloaded as one collection (ms)
 //   wire.split        one seeder in its own process, one leecher, a file of `size` MiB (MiB/s): what a
 //                     real link between two machines does, with no shared thread
+//   wire.read-first   the time to the first 256 KiB of a file of `size` MiB, read while it arrives (ms): when a video can start
+//   wire.read-seek    a read of 256 KiB in the middle of it, made 300 ms in (ms): a seek
 //   wire.seeders      `size` seeders holding one 8 MiB file, one leecher (MiB/s); each seeder in
 //                     its own process (perf/scenarios/_seeder.mjs), as on its own machine
 
@@ -102,6 +104,40 @@ try {
       const rates = []
       for (let r = 0; r < 3; r++) rates.push(mib / ((await fetchOnce(testnet, link, path.join(dir, 'copy'))) / 1000))
       record('wire.split', mib, 'MiB/s', rates, { better: 'higher' })
+    } finally {
+      await ts.close()
+    }
+  }
+
+  for (const mib of sizes([64])) {
+    const ts = context()
+    try {
+      const big = writeSample(dir, `read-${mib}`, mib * MiB)
+      const seeder = child(ts, SEEDER, [JSON.stringify(testnet.bootstrap), big], path.join(dir, 'seeder-read'))
+      const link = await seeder.line('link ')
+      const firsts = []
+      const seeks = []
+      for (let r = 0; r < 3; r++) {
+        const tr = context()
+        try {
+          const leecher = node(tr, testnet)
+          const download = leecher.download(link, path.join(dir, 'copy-read'))
+          download.catch(() => {})
+          const start = now()
+          await download.read(0, 256 * 1024)
+          firsts.push(now() - start)
+          await new Promise((resolve) => setTimeout(resolve, 300))
+          const seek = now()
+          await download.read(Math.floor(mib / 2) * MiB, 256 * 1024)
+          seeks.push(now() - seek)
+          await download.stop()
+        } finally {
+          await tr.close()
+          fs.rmSync(path.join(dir, 'copy-read'), { recursive: true, force: true })
+        }
+      }
+      record('wire.read-first', mib, 'ms', firsts)
+      record('wire.read-seek', mib, 'ms', seeks)
     } finally {
       await ts.close()
     }
