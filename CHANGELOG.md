@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Hashing can be stopped:** `hashFile(path, { signal })` and `ContentSource.open(path, { signal })` look at `signal.aborted`
+  between batches of 64 MiB (a few tens of ms of hashing) and reject with `CANCELLED`; the addon has `hashRange` for that. A
+  file of 64 MiB or less, or no signal: one call as before. For an app that adds a big file and lets the person cancel.
+
 - **`download.read(offset, length, { signal })`:** verified bytes of a range of a download in progress, fetching its groups
   first and then the file in order from there (a seek is a read somewhere else), for playing a file while it arrives. The
   scheduler goes into that mode while someone reads and for 15 s after: sequential from the last read, a window of 32 per
