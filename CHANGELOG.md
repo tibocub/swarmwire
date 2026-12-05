@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **`sync` can be a function**, called with `{ path, root }` instead of the flush, before a finished download is renamed
+  into place (a rejection fails the download and its files are closed). For an app that checks its files itself after a
+  crash and only needs to record, durably and once for many files, which ones to check.
+
 - **Folders download their files concurrently** (`downloadCollection({ concurrency })`, 8 by default; `onfile` now
   runs in completion order), and a new **`sync` option** says when a finished file is flushed to disk: by default
   only from 1 MiB up (`true`: always, `false`: never). Per file the flush cost about 120 ms on a hard disk and 1 ms on

@@ -31,6 +31,27 @@ test('a Destination flushes when it finishes unless sync is false', async (t) =>
   }
 })
 
+test('a sync function is called with the root instead of the flush, before the file is renamed into place', async (t) => {
+  const dir = tmpdir(t)
+  const file = writeSample(dir, 'original', 40000)
+  const source = await ContentSource.open(file)
+  t.teardown(() => source.close())
+
+  const calls = []
+  const destination = await Destination.open(path.join(dir, 'copy'), { root: source.root, size: source.size, sync: async (info) => { calls.push(info.root) } })
+  let flushed = 0
+  const original = destination._file.sync.bind(destination._file)
+  destination._file.sync = () => { flushed++; return original() }
+  for (let i = 0; i < source.groupCount; i++) await destination.put(i, await source.readGroup(i), source.proof(i))
+  await destination.finish()
+  t.alike([calls, flushed], [[source.root], 0], 'the function, not the flush')
+
+  const refused = await Destination.open(path.join(dir, 'refused'), { root: source.root, size: source.size, sync: async () => { throw new Error('journal full') } })
+  for (let i = 0; i < source.groupCount; i++) await refused.put(i, await source.readGroup(i), source.proof(i))
+  await t.exception(refused.finish(), /journal full/)
+  await refused.close()
+})
+
 test('a download asks for a flush by size unless the node says: 1 MiB and over, or always, or never', async (t) => {
   const dir = tmpdir(t)
   const small = writeSample(dir, 'small', 5000)
