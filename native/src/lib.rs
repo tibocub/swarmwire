@@ -224,3 +224,47 @@ pub fn verify_group(data: Uint8Array, index: f64, group_log: u32, only: bool, pr
     false
 }
 
+
+pub struct RangeTask {
+    path: String,
+    first: u64,
+    count: u32,
+    group_log: u32,
+}
+
+#[napi]
+impl Task for RangeTask {
+    type Output = (u64, Vec<u8>);
+    type JsValue = GroupHashes;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        std::panic::catch_unwind(|| -> std::io::Result<(u64, Vec<u8>)> {
+            let glen = 1024usize << self.group_log;
+            let file = File::open(&self.path)?;
+            let mut buf = vec![0u8; glen * self.count as usize];
+            let n = read_full(&file, &mut buf, self.first * glen as u64)?;
+            let base = self.first;
+            let out: Vec<u8> = buf[..n]
+                .par_chunks(glen)
+                .enumerate()
+                .map(|(i, g)| group_cv(g, (base + i as u64) * glen as u64))
+                .collect::<Vec<_>>()
+                .concat();
+            Ok((n as u64, out))
+        })
+        .map_err(|_| Error::new(Status::GenericFailure, format!("native hasher panicked on {}", self.path)))?
+        .map_err(|e| Error::new(Status::GenericFailure, format!("{}: {}: {}", e.kind(), self.path, e)))
+    }
+
+    fn resolve(&mut self, _env: Env, (size, hashes): Self::Output) -> Result<Self::JsValue> {
+        Ok(GroupHashes { root: String::new(), size: size as f64, hashes: hashes.into() })
+    }
+}
+
+/// The chaining values of `count` groups from group `first`, for a file hashed in batches (a caller that can stop between
+/// them): `size` is the bytes read, fewer than asked at the end of the file. Never the lone group of a file (`hash_groups`).
+#[napi]
+pub fn hash_range(path: String, first: f64, count: u32, group_log: u32) -> AsyncTask<RangeTask> {
+    AsyncTask::new(RangeTask { path, first: first as u64, count, group_log })
+}
+
