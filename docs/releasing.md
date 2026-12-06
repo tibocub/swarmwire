@@ -11,7 +11,8 @@ fixes bugs. Record every change in [CHANGELOG.md](../CHANGELOG.md).
    contract documents, the README, the licence and `package.json`.
 3. The `native` workflow is green on `main`; `npm run fetch:native` downloads its `native-prebuilds` artifact into
    `native/prebuilds/` (it replaces what is there) so the package carries the native hasher for every platform (a platform
-   without one runs the JavaScript hashing, about 30x slower).
+   without one runs the JavaScript hashing, about 30x slower). The folder is committed: after a change to `native/`, run it
+   on `main`, and commit the result so clones and CI hash natively.
 4. `docs/contract.md` and `CHANGELOG.md` match what is being released, and `version` in
    `package.json` is the one you mean.
 

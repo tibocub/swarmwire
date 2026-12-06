@@ -18,6 +18,5 @@ __pycache__/
 # Declarations built by npm run types (on npm pack).
 dist/
 
-# The native hasher: built by npm run build:native, shipped from CI's prebuilds.
+# The native hasher's build folder. native/prebuilds/ is committed: a checkout hashes natively with no build step.
 native/target/
-native/prebuilds/

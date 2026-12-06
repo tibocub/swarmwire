@@ -55,7 +55,6 @@ jobs:
   # FreeBSD has no hosted runner: built inside a VM.
   freebsd:
     runs-on: ubuntu-latest
-    continue-on-error: true # not yet seen to work: don't hold the rest back
     steps:
       - uses: actions/checkout@v4
       - uses: cross-platform-actions/action@v0.26.0
@@ -72,7 +71,6 @@ jobs:
 
   merge:
     needs: [build, freebsd]
-    if: always() && needs.build.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

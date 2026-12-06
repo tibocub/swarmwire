@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Native hashing is the default everywhere:** `native/prebuilds/` is committed (Linux, macOS, Windows, FreeBSD and Android, x64 and arm64 where they exist), so a clone, a `file:` dependency and CI hash natively with no build step. The FreeBSD build is no longer optional in the `native` workflow.
+
 - **Hashing can be stopped:** `hashFile(path, { signal })` and `ContentSource.open(path, { signal })` look at `signal.aborted`
   between batches of 64 MiB (a few tens of ms of hashing) and reject with `CANCELLED`; the addon has `hashRange` for that. A
   file of 64 MiB or less, or no signal: one call as before. For an app that adds a big file and lets the person cancel.
