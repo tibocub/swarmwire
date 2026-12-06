@@ -39,7 +39,7 @@ Mobile builds run on Bare, and the same suite runs on both.
 - **Nothing that imports `module`.** `blake3-bao`'s ESM entry points call `createRequire`,
   which Bare lacks; `lib/blake3.cjs` reaches the CommonJS files underneath and everything else
   imports from `lib/blake3.js`. Check new dependencies for this.
-- **Native code is optional.** The one addon of our own (`native/`, Rust) only speeds up hashing:
+- **Native code is optional.** The one addon of our own (`native/`, Rust) speeds up hashing and is the default: `native/prebuilds/` is committed (a clone needs no build),
   `lib/native.cjs` is null where it isn't built or can't load, and every caller then runs the
   JavaScript, with the same bytes out. It is found through `Bare` or `process`, whichever the runtime has.
 - **Group checks stay stateless.** `groupHash(data, index)` and `verifyGroup` take one group, its
