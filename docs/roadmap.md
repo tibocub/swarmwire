@@ -8,7 +8,7 @@ A small, dependable layer any P2P application can embed to move bulk bytes:
 > has them, without copying anything into a store first.
 
 It should hold up when the original sender is offline, when half the peers are slow, and when
-one of them lies. Users in this ecosystem: SwarmFS, `swarmwire-cli`, HyperBrowser, and the
+one of them lies. Users in this ecosystem: SwarmFS, `swarmwire-cli`, Hyperscape, and the
 Android app.
 
 ## Where it stands
